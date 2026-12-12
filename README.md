@@ -71,7 +71,7 @@ dsh plugin --profile <你的 profile> add "<仓库>\dsh-plugin" `
 | 安装方式 | 本地目录安装实测；**GitHub 地址安装已实测**（独立 profile，0.20.0） |
 | 验证日期 | 2026-12-12 |
 
-DSH 官方目前只发布 rc（最新 `0.2.2-rc.5`），没有稳定版。升级后按顺序验证：
+DSH 官方目前只发布 rc（当前桌面端 `0.3.0-rc.1`），没有稳定版。升级后按顺序验证：
 
 1. `dump-config` 出现 `id: local-kb`；
 2. 工具列表 7 个（MCP 端点仍是 6 个）；
@@ -116,4 +116,3 @@ npm pack             # files 已包含 lib/**、lib/web/**、widget.js
 ## 许可
 
 代码 Apache-2.0；设计文档与手稿在骨架仓库，CC BY 4.0。
-
