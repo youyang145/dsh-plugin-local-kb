@@ -2,6 +2,22 @@
 
 本项目遵循 Keep a Changelog 与语义化版本。
 
+## [0.20.1] - 2026-12-13
+
+### Added
+
+- 新增 `/kb-refresh` 宿主命令：注销并重新注册 7 个工具，让旧会话通过 DSH 官方动态工具更新收到 `tool-addition`，不需要新开会话。
+- 不修改 Session 日志、不伪造工具更新；只走 `ctx.tools.register` 的官方 registry 变化。
+
+### Tests
+
+- 新增 `test-refresh.test.mjs`：注销 7 个、重注册 7 个；通过。
+- 7 工具 harness 正常；Client mock 正常。
+
+### Known limit
+
+- 命令必须先在当前 UI 的命令列表中可见；若命令未注册，仍需要重启宿主或新开会话。
+
 ## [0.20.0] - 2026-12-12
 
 ### Added

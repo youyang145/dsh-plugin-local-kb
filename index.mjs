@@ -494,16 +494,45 @@ export function apply(ctx, config = {}) {
     panelUrl: config.panelUrl ?? DEFAULT_PANEL,
     citeBase: config.citeBase ?? DEFAULT_CITE_BASE,
   }
-  ctx.tools.register(createTool(options))
-  ctx.tools.register(createDeepTool(options))
-  ctx.tools.register(createIndexTool(options))
-  ctx.tools.register(createReadTool(options))
-  ctx.tools.register(createStageTool(options))
-  ctx.tools.register(createRecordTool(options))
-  ctx.tools.register(createRecommendTool(options))
+  const factories = [
+    createTool,
+    createDeepTool,
+    createIndexTool,
+    createReadTool,
+    createStageTool,
+    createRecordTool,
+    createRecommendTool,
+  ]
+  let disposers = []
+  let refreshing = null
+  const registerTools = () => {
+    for (const create of factories) {
+      const dispose = ctx.tools.register(create(options))
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+  }
+  const refreshTools = () => {
+    if (refreshing) return refreshing
+    refreshing = (async () => {
+      const old = disposers
+      disposers = []
+      for (const dispose of old) {
+        try { dispose() } catch { /* 单个注销失败不阻塞重注册 */ }
+      }
+      // 先让 registry 看到一次移除，再放回同一组定义；DSH 会在下一轮比较 header。
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      registerTools()
+      return factories.length
+    })().finally(() => { refreshing = null })
+    return refreshing
+  }
+  registerTools()
 
   // 自动查库的第一层：每轮把索引简介注入上下文（便宜），需要细节再由模型调 kb_consult。
   mountAutoIndex(ctx, { home: options.home, code: options.code })
+
+  // 官方 DSH 的动态工具更新：用户执行 /kb-refresh 后重注册，下一步会收到 tool-addition。
+  registerRefreshCommand(ctx, refreshTools)
 
   // Web 服务可能晚于插件就绪：有就等它，没有就只做工具（headless 环境）。
   // config.widget === false 时完全不注入挂件（用于排查页面被劫持/嵌入冲突）。
@@ -517,6 +546,30 @@ export function apply(ctx, config = {}) {
     }
   } catch (error) {
     console.warn('[local-kb] webServer 不可用，跳过挂件：' + String(error?.message ?? error))
+  }
+}
+
+function registerRefreshCommand(ctx, refreshTools) {
+  const register = (inner) => {
+    const commands = inner?.commands
+    if (!commands?.register) return
+    commands.register({
+      name: 'kb-refresh',
+      description: '重新注册本地经验库的 7 个工具，让当前会话下一步刷新工具表',
+      handler: async () => {
+        const count = await refreshTools()
+        return {
+          kind: 'success',
+          text: `已重新注册 ${count} 个本地经验库工具；下一步应收到工具更新。若仍看不到，请重启宿主或新开会话。`,
+        }
+      },
+    })
+  }
+  try {
+    if (typeof ctx.inject === 'function') ctx.inject(['commands'], register)
+    else if (ctx.commands?.register) register(ctx)
+  } catch (error) {
+    console.warn('[local-kb] 刷新命令不可用：' + String(error?.message ?? error))
   }
 }
 
@@ -587,5 +640,4 @@ function mountAutoIndex(ctx, { home, code }) {
     console.warn('[local-kb] systemPrompt 不可用，跳过自动索引：' + String(error?.message ?? error))
   }
 }
-
 
